@@ -1,0 +1,15 @@
+{
+  "name": "咪皇驾到",
+  "short_name": "咪皇驾到",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFF5F8",
+  "theme_color": "#FFF5F8",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

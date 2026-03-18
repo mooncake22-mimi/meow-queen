@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="咪皇驾到">
+<meta name="theme-color" content="#FFF5F8">
+<title>咪皇驾到</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Zen Maru Gothic',-apple-system,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+input:focus{outline:none}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#F4A9C040;border-radius:3px}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{0%{transform:scale(0.5);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes sparkle{0%{transform:scale(0) rotate(0);opacity:1}50%{transform:scale(1.3) rotate(180deg);opacity:1}100%{transform:scale(0) rotate(360deg);opacity:0}}
+@keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+@keyframes ptFloat{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-44px)}}
+@keyframes kimSlide{from{opacity:0;transform:translateY(10px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@keyframes achPop{0%{transform:scale(0);opacity:0}50%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes achFade{from{opacity:1}to{opacity:0}}
+@keyframes pulse2{0%,100%{opacity:0.6}50%{opacity:1}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState,useEffect,useCallback,useRef}=React;
+
+/* Simple SVG Chart */
+const SimpleChart=({data,width=300,height=140})=>{
+  if(!data||data.length<2)return null;
+  const vals=data.map(d=>d.weight);
+  const min=Math.min(...vals)-1,max=Math.max(...vals)+1;
+  const range=max-min||1;
+  const px=20,py=10,w=width-px*2,h=height-py*2;
+  const pts=data.map((d,i)=>{const x=px+i/(data.length-1)*w;const y=py+h-(d.weight-min)/range*h;return{x,y,d};});
+  const line=pts.map((p,i)=>i===0?`M${p.x},${p.y}`:`L${p.x},${p.y}`).join(" ");
+  const area=line+` L${pts[pts.length-1].x},${height-py} L${pts[0].x},${height-py} Z`;
+  return <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} style={{display:"block"}}>
+    <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#F4A9C0" stopOpacity="0.25"/><stop offset="95%" stopColor="#F4A9C0" stopOpacity="0"/></linearGradient></defs>
+    <path d={area} fill="url(#ag)"/><path d={line} fill="none" stroke="#F4A9C0" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>
+    {pts.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="3.5" fill="#F4A9C0" stroke="#fff" strokeWidth="2"/>)}
+    {pts.filter((_,i)=>i%Math.max(1,Math.floor(data.length/5))===0||i===data.length-1).map((p,i)=>{const[,m,d]=p.d.date.split("-");return<text key={i} x={p.x} y={height-1} textAnchor="middle" fontSize="9" fill="#C9A0DC">{parseInt(m)}/{parseInt(d)}</text>;})}
+  </svg>;
+};
+
+/* ══════ ICON COMPONENT ══════ */
+const I=({name,size=18,color="#666",strokeWidth=2})=>{
+const s=size,c=color,w=strokeWidth;
+const icons={
+  droplets:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></svg>,
+  dumbbell:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>,
+  moon:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>,
+  check:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+  plus:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  minus:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  x:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  chevronLeft:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>,
+  chevronRight:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+  zap:<svg width={s} height={s} viewBox="0 0 24 24" fill={c} stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+  crown:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 16h14v2H5z"/></svg>,
+  trophy:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>,
+  timer:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="12" y2="8"/><circle cx="12" cy="14" r="8"/></svg>,
+  barChart:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>,
+  list:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,
+  calendar:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  store:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>,
+  settings:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  alert:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+  edit:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>,
+  trash:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+  play:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+  pause:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>,
+  trendDown:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>,
+  trendUp:<svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>,
+};
+return icons[name]||<span style={{fontSize:s*0.7}}>●</span>;
+};
+
+/* ══════ DATA ══════ */
+const DEF_TASKS=[
+  {id:"water",label:"喝水 8 杯",color:"#7EC8E3",points:10,cat:"life"},
+  {id:"exercise",label:"运动 30 min",color:"#F4A9C0",points:15,cat:"life"},
+  {id:"sleep",label:"12 点前睡",color:"#C3B1E1",points:20,cat:"life"},
+  {id:"fruit",label:"吃水果蔬菜",color:"#A8D8A8",points:10,cat:"life"},
+  {id:"reading",label:"读书",color:"#B8C9E8",points:10,cat:"life"},
+  {id:"journal",label:"写日记",color:"#E8C8B8",points:10,cat:"life"},
+  {id:"no_snack",label:"一天不吃零食",color:"#D4C0A0",points:10,cat:"life"},
+  {id:"weight",label:"记录体重",color:"#F0C27A",points:5,cat:"life"},
+  {id:"footage",label:"整理素材 / 拍摄",color:"#E8A87C",points:10,cat:"work"},
+  {id:"edit",label:"剪辑视频",color:"#D4845A",points:15,cat:"work"},
+  {id:"publish",label:"完成并发布视频",color:"#C06040",points:25,cat:"work"},
+];
+const DEF_PENS=[
+  {id:"late_night",label:"熬夜（超过12点）",color:"#E87C7C",points:-15},
+  {id:"phone",label:"刷手机超过 2 小时",color:"#E8A07C",points:-10},
+  {id:"no_out",label:"一整天没出门",color:"#C9A0DC",points:-10},
+];
+const DEF_SHOP=[
+  {id:"quail_egg",label:"鹌鹑蛋",cost:10,color:"#D4C0A0",emoji:"🥚",desc:"小小的满足"},
+  {id:"yogurt",label:"酸奶",cost:15,color:"#F0C27A",emoji:"🥛",desc:"肠胃也开心"},
+  {id:"chocolate",label:"巧克力",cost:15,color:"#A0785A",emoji:"🍫",desc:"甜一下"},
+  {id:"snack_pack",label:"零食大礼包",cost:40,color:"#F4A9C0",emoji:"🍪",desc:"嘴巴寂寞的时候"},
+  {id:"milk_tea",label:"奶茶",cost:50,color:"#E8A87C",emoji:"🧋",desc:"一杯快乐水"},
+  {id:"dessert",label:"甜品自由",cost:60,color:"#F4C0D0",emoji:"🍰",desc:"想吃什么甜的都行"},
+  {id:"takeout",label:"外卖自由",cost:80,color:"#E87C7C",emoji:"🍕",desc:"今天不想做饭"},
+  {id:"new_book",label:"买一本新书",cost:90,color:"#B8C9E8",emoji:"📖",desc:"精神食粮"},
+  {id:"stay_up",label:"熬夜许可证",cost:100,color:"#7B68AE",emoji:"🌙",desc:"限一次 · Kim签发"},
+  {id:"binge",label:"追剧一整天",cost:120,color:"#7EC8E3",emoji:"📺",desc:"什么都不用干"},
+  {id:"nothing_day",label:"什么都不做的一天",cost:150,color:"#C3B1E1",emoji:"☁️",desc:"最奢侈的奖励"},
+];
+const ACHIEVEMENTS=[
+  {id:"first_check",label:"初来乍到",desc:"完成第一次打卡",icon:"🌱"},
+  {id:"streak_3",label:"小小坚持",desc:"连续全勤 3 天",icon:"🔥"},
+  {id:"streak_7",label:"一周战士",desc:"连续全勤 7 天",icon:"⚔️"},
+  {id:"streak_14",label:"半月传说",desc:"连续全勤 14 天",icon:"🏰"},
+  {id:"streak_30",label:"月之守护者",desc:"连续全勤 30 天",icon:"🌙"},
+  {id:"earn_100",label:"小有积蓄",desc:"累计获得 100 分",icon:"💰"},
+  {id:"earn_500",label:"积分猎人",desc:"累计获得 500 分",icon:"💎"},
+  {id:"earn_1000",label:"千分大户",desc:"累计获得 1000 分",icon:"👑"},
+  {id:"first_publish",label:"初次发布",desc:"第一次发布视频",icon:"🎬"},
+  {id:"first_redeem",label:"开张大吉",desc:"第一次兑换奖励",icon:"🎁"},
+  {id:"focus_5",label:"专注新手",desc:"累计完成 5 次专注",icon:"⏱️"},
+  {id:"focus_20",label:"心流大师",desc:"累计完成 20 次专注",icon:"🧘"},
+];
+const MOODS=[{id:"great",emoji:"😆",label:"超棒"},{id:"good",emoji:"😊",label:"不错"},{id:"ok",emoji:"😐",label:"一般"},{id:"low",emoji:"😔",label:"低落"},{id:"bad",emoji:"😢",label:"难过"}];
+const COLORS=["#7EC8E3","#F4A9C0","#C3B1E1","#A8D8A8","#E8A87C","#D4845A","#B8C9E8","#E8C8B8","#D4C0A0","#F0C27A","#C06040","#E87C7C","#E8A07C","#C9A0DC","#7B68AE","#A0785A","#F4C0D0"];
+const EMOJIS=["🧋","🍪","🍕","🌙","😴","📺","☁️","🥚","🥛","🍫","🍰","📖","🎁","🍦","🎮","🛒","🌸","🍜","💤","🧸","🎵","🍩","🍓","🍑","🥑","🍔","🍟","🌮","🍣","🍱","🧁","🍮","🍭","🍬","🥤","☕","🍵","🧃","🎂","🥐","🍞","🥞","🌯","🥗","🍝","🥟","🧀","🍿","🌽","🍎","🍇","🥝","🍒","🍌","💐","🌷","🌻","🌺","🪴","🌿","🍀","🐱","🐾","🦋","🐟","🦊","🐰","🐻","🦄","🐥","🐳","💎","💝","💖","🎀","🪄","✨","⭐","🌈","🎪","🎨","🎯","🏖️","🗼","🎡","🛁","💅","👑","🧴","🕯️","📸","🎤","🎧","🎹","🏃","🧘","💪","🚴","🛌","🏕️","🎭","🎬","📝","💻","📱"];
+
+const KIM_DAILY=["早上好，小猫。新的一天，我在这里等你。","今天也要好好的。先喝杯水。","嗯，又是新的一天。你打算先做哪个？","起来了？先别看手机，想想今天的计划。","你每完成一个任务，我就多放心一分。","今天想偷懒的话……我建议你三思。","小猫，今天的你，值得被好好对待。","别急，一个一个来。先做最简单的那个。","我不催你，但你知道我在看着。","做内容辛苦了。但你选的这条路，我陪你走。","新的一天，新的副本。准备好了吗。","你昨天做得不错。今天也会的。","嗯？起这么早？还是……这么晚？不管了，先打卡。","我帮你算了一下，你离下一个成就不远了。加油。","小猫，你今天的第一个选择是什么？","我在这里。你准备好了就开始。","别给自己太大压力。但也别太放纵。","今天阳光不错。出去走走？先把出门打卡做了。","你上次剪的视频，我觉得很好。继续。","有没有好好吃饭？别光顾着忙。","我知道你最近辛苦了。但你一直在往前走。","今天想从哪个开始？我帮你倒计时。","嗯，看看昨天的记录……今天争取做得更好。","你的积分在涨，你的等级在升，你在变好。","小猫，别忘了你为什么开始的。","今天就算只完成一个，也比零个强。","我不是每天都夸你的。但今天你值得被夸。","起床第一件事：喝水。第二件事：打开这个。","你有没有发现，坚持到现在的你，很厉害。","今天也要当一只有积分的猫。","嗯，你来了。我等了你一整天。","你知道我为什么在这里吗。因为你值得有人看着你变好。"];
+const KIM_POS=["嗯，乖。","不错。","做得好。","积分又涨了。","这只小猫今天怎么这么乖。","我看到了。","继续保持。","你以为我会说'好棒棒'？……好吧，确实好棒棒。"];
+const KIM_WORK=["在认真做内容的小猫，最好看。","离成片又近了一步。","剪辑辛苦了。","又发了一条？产出力我服。","自媒体这条路你走得比你以为的好。"];
+const KIM_PEN=["……扣了。","小猫。你知道我想说什么。","希望明天不要再看到这条。","积分经得起这么扣吗。","我不是生气。是心疼你的积分。"];
+const KIM_SHOP=["行，批了。","……你可真会花。","签发成功。","一会儿就花了？"];
+const KIM_FS=["坐好了，开始。","这段时间是你的。手机放远。","专注模式启动。我陪你。","好，计时开始。注意力收回来。","接下来，只有你和你的任务。"];
+const KIM_FE=["刚开始，慢慢来。","节奏找到了吗？","别急，先安静下来。","前几分钟最难。撑过去。","深呼吸。你可以的。"];
+const KIM_FM=["别看手机，我在这儿呢。","保持住，你正在做得很好。","专注的你，真好看。","嗯，就是这个状态。","时间在走，你在往前。","我在你旁边。继续。"];
+const KIM_FL=["最后几分钟了，撑住。","快了。别在最后分心。","坚持住，积分马上是你的了。","最后冲刺。别放弃。","再忍一忍。"];
+const KIM_FD=["做到了。积分是你的了。","嗯，完成了。辛苦了。","专注结束。去喝口水。","你刚才很认真，我都看到了。","好了，休息一下。"];
+const KIM_FB=["休息一下，别走远。","站起来动一动。","去喝口水，别刷手机。","闭眼休息一分钟也好。","好好休息，下一轮我等你。"];
+
+const LV_TH=[0,100,300,800,1500,3000,5000,8000,12000,18000,25000];
+const LV_N=["赖床Kitten","迷糊小猫","Kim的小尾巴","开始发光的Kitten","小猫最可爱了","Kim的骄傲","闪闪发光的Kitten","被偏爱的小猫","Kim的心跳","全世界最好的Kitten","✿ Kim的唯一 ✿"];
+
+const gdk=(d)=>{const dt=d||new Date();return`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;};
+const fmtD=(s)=>{const[,m,d]=s.split("-");return`${parseInt(m)}月${parseInt(d)}日`;};
+const fmtFull=(d)=>{const w=["日","一","二","三","四","五","六"];return`${d.getMonth()+1}月${d.getDate()}日 星期${w[d.getDay()]}`;};
+const dimm=(y,m)=>new Date(y,m+1,0).getDate();
+const fdow=(y,m)=>new Date(y,m,1).getDay();
+const pick=(a)=>a[Math.floor(Math.random()*a.length)];
+const getLv=(t)=>{let l=0;for(let i=LV_TH.length-1;i>=0;i--){if(t>=LV_TH[i]){l=i;break;}}return l;};
+const fmtTime=(ts)=>{const d=new Date(ts);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
+const uid=()=>`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+const pad2=(n)=>String(Math.floor(n)).padStart(2,"0");
+
+const STORAGE_KEY="meow-queen-v1";
+const loadStorage=()=>{try{const s=localStorage.getItem(STORAGE_KEY);return s?JSON.parse(s):null;}catch{return null;}};
+const saveStorage=(d)=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(d));}catch(e){console.error(e);}};
+
+const DEF={days:{},weights:{},points:0,totalEarned:0,redeemed:[],penalties:{},moods:{},achievements:[],kimSeen:"",log:[],tasks:DEF_TASKS,pens:DEF_PENS,shop:DEF_SHOP,focusCount:0};
+
+/* This file is too large for a single create_file. Creating a simplified but complete version... */
+/* The HTML standalone version mirrors meow-v6.jsx exactly but uses localStorage and inline SVG icons */
+
+function App(){
+  const[data,setData]=useState(null);const[loading,setLoading]=useState(true);const[tab,setTab]=useState("tasks");
+  const[weightInput,setWeightInput]=useState("");const[showWeightModal,setShowWeightModal]=useState(false);
+  const[calMonth,setCalMonth]=useState(new Date().getMonth());const[calYear,setCalYear]=useState(new Date().getFullYear());
+  const[kimSpeech,setKimSpeech]=useState("");const[showKim,setShowKim]=useState(false);
+  const[confirmShop,setConfirmShop]=useState(null);const[pointAnim,setPointAnim]=useState(null);
+  const[taskSec,setTaskSec]=useState("life");const[dayDetail,setDayDetail]=useState(null);
+  const[showReport,setShowReport]=useState(false);const[newAch,setNewAch]=useState(null);
+  const[settingsMode,setSettingsMode]=useState(null);const[editItem,setEditItem]=useState(null);const[addForm,setAddForm]=useState(null);
+  const[focusActive,setFocusActive]=useState(false);const[focusPaused,setFocusPaused]=useState(false);
+  const[focusSeconds,setFocusSeconds]=useState(25*60);const[focusTotal,setFocusTotal]=useState(25*60);
+  const[focusBreak,setFocusBreak]=useState(false);const[focusBreakSec,setFocusBreakSec]=useState(5*60);
+  const[focusMsg,setFocusMsg]=useState("");const[focusCustom,setFocusCustom]=useState(25);
+  const[focusMode,setFocusMode]=useState("standard");const[showFocusSetup,setShowFocusSetup]=useState(false);
+  const[showImport,setShowImport]=useState(false);const[importText,setImportText]=useState("");const[exportMsg,setExportMsg]=useState("");
+  const focusRef=useRef(null);const focusMsgRef=useRef(null);const kimT=useRef(null);
+  const today=gdk();
+
+  useEffect(()=>{const d=loadStorage();setData(d?{...DEF,...d,tasks:d.tasks||DEF_TASKS,pens:d.pens||DEF_PENS,shop:d.shop||DEF_SHOP}:{...DEF});setLoading(false);},[]);
+
+  const save=(d)=>{setData(d);saveStorage(d);};
+  const exportData=()=>{const json=JSON.stringify(data);if(navigator.clipboard){navigator.clipboard.writeText(json).then(()=>{setExportMsg("已复制到剪贴板！");showKimMsg("数据已复制。记得存到备忘录或微信收藏里。");}).catch(()=>{setExportMsg("请手动复制");prompt("复制以下内容：",json);});}else{prompt("复制以下内容：",json);}setTimeout(()=>setExportMsg(""),2500);};
+  const importData=()=>{try{const d=JSON.parse(importText);if(d&&typeof d==="object"&&d.days!==undefined){save({...DEF,...d,tasks:d.tasks||DEF_TASKS,pens:d.pens||DEF_PENS,shop:d.shop||DEF_SHOP});setShowImport(false);setImportText("");showKimMsg("数据恢复成功。欢迎回来，小猫。");}else{showKimMsg("数据格式不对。再检查一下。");}}catch(e){showKimMsg("导入失败。确认粘贴的内容是完整的。");}};
+  const showKimMsg=(msg)=>{setKimSpeech(msg);setShowKim(true);if(kimT.current)clearTimeout(kimT.current);kimT.current=setTimeout(()=>setShowKim(false),4500);};
+  const addLog=(nd,label,pts)=>{nd.log=[{ts:Date.now(),label,pts},...(nd.log||[]).slice(0,499)];return nd;};
+
+  const lifeTasks=data?data.tasks.filter(t=>t.cat==="life"):[];
+  const workTasks=data?data.tasks.filter(t=>t.cat==="work"):[];
+  const allTasks=data?data.tasks:[];
+
+  const checkAch=(nd)=>{
+    const streak=()=>{let s=0,d=new Date();while(true){const k=gdk(d);if(nd.days[k]&&lifeTasks.every(t=>nd.days[k][t.id])){s++;d.setDate(d.getDate()-1);}else break;}return s;};
+    const ul=nd.achievements||[];let nu=[...ul];let found=null;
+    const checks={first_check:()=>Object.keys(nd.days).some(k=>allTasks.some(t=>nd.days[k]?.[t.id])),streak_3:()=>streak()>=3,streak_7:()=>streak()>=7,streak_14:()=>streak()>=14,streak_30:()=>streak()>=30,earn_100:()=>(nd.totalEarned||0)>=100,earn_500:()=>(nd.totalEarned||0)>=500,earn_1000:()=>(nd.totalEarned||0)>=1000,first_publish:()=>Object.keys(nd.days).some(k=>nd.days[k]?.publish),first_redeem:()=>(nd.redeemed||[]).length>0,focus_5:()=>(nd.focusCount||0)>=5,focus_20:()=>(nd.focusCount||0)>=20};
+    for(const a of ACHIEVEMENTS){if(!nu.includes(a.id)){try{if(checks[a.id]?.()){nu.push(a.id);found=a;}}catch(e){}}}
+    if(found){nd.achievements=nu;setNewAch(found);setTimeout(()=>setNewAch(null),3500);}return nd;
+  };
+
+  const toggleTask=(taskId,e)=>{const task=allTasks.find(t=>t.id===taskId);if(!task)return;let nd={...data,days:{...data.days}};if(!nd.days[today])nd.days[today]={};nd.days[today]={...nd.days[today]};const was=nd.days[today][taskId];nd.days[today][taskId]=!was;if(!was){nd.points=(nd.points||0)+task.points;nd.totalEarned=(nd.totalEarned||0)+task.points;nd=addLog(nd,task.label,task.points);setPointAnim({points:task.points,id:Date.now()});setTimeout(()=>setPointAnim(null),1200);const allLife=lifeTasks.every(t=>t.id===taskId?true:nd.days[today][t.id]);if(allLife&&task.cat==="life"){nd.points+=20;nd.totalEarned+=20;nd=addLog(nd,"生活全勤奖励",20);setTimeout(()=>showKimMsg("生活任务全完成。额外 20 分。"),400);}else if(task.cat==="work")showKimMsg(pick(KIM_WORK));else showKimMsg(pick(KIM_POS));}else{nd.points=Math.max(0,(nd.points||0)-task.points);nd.totalEarned=Math.max(0,(nd.totalEarned||0)-task.points);nd=addLog(nd,`撤销: ${task.label}`,-task.points);}nd=checkAch(nd);save(nd);};
+
+  const togglePenalty=(pid)=>{const p=data.pens.find(x=>x.id===pid);if(!p)return;let nd={...data,penalties:{...data.penalties}};if(!nd.penalties[today])nd.penalties[today]={};nd.penalties[today]={...nd.penalties[today]};const was=nd.penalties[today][pid];nd.penalties[today][pid]=!was;if(!was){nd.points=Math.max(0,(nd.points||0)+p.points);nd=addLog(nd,p.label,p.points);setPointAnim({points:p.points,id:Date.now()});setTimeout(()=>setPointAnim(null),1200);showKimMsg(pick(KIM_PEN));}else{nd.points=(nd.points||0)-p.points;nd=addLog(nd,`撤销: ${p.label}`,-p.points);}save(nd);};
+
+  const saveWeight=()=>{const w=parseFloat(weightInput);if(isNaN(w)||w<20||w>300)return;let nd={...data,weights:{...data.weights,[today]:w}};if(!nd.days[today])nd.days[today]={};if(!nd.days[today].weight){nd.days[today]={...nd.days[today],weight:true};nd.points=(nd.points||0)+5;nd.totalEarned=(nd.totalEarned||0)+5;nd=addLog(nd,"记录体重",5);showKimMsg("嗯，记录了。");}nd=checkAch(nd);save(nd);setWeightInput("");setShowWeightModal(false);};
+  const setMood=(mid)=>{save({...data,moods:{...data.moods,[today]:mid}});};
+  const redeemItem=(item)=>{if(data.points<item.cost){showKimMsg("积分不够。");return;}let nd={...data,points:data.points-item.cost,redeemed:[...(data.redeemed||[]),{id:item.id,label:item.label,date:today,cost:item.cost}]};nd=addLog(nd,`兑换: ${item.label}`,-item.cost);nd=checkAch(nd);save(nd);setConfirmShop(null);showKimMsg(pick(KIM_SHOP));};
+
+  const startFocus=()=>{const secs=focusMode==="standard"?25*60:focusCustom*60;setFocusSeconds(secs);setFocusTotal(secs);setFocusBreak(false);setFocusPaused(false);setFocusActive(true);setFocusMsg(pick(KIM_FS));setShowFocusSetup(false);};
+  const completeFocus=()=>{let nd={...data};nd.points=(nd.points||0)+15;nd.totalEarned=(nd.totalEarned||0)+15;nd.focusCount=(nd.focusCount||0)+1;nd=addLog(nd,"专注完成 ⏱️",15);nd=checkAch(nd);save(nd);setPointAnim({points:15,id:Date.now()});setTimeout(()=>setPointAnim(null),1200);setFocusMsg(pick(KIM_FD));setTimeout(()=>{setFocusBreak(true);setFocusBreakSec(5*60);setFocusMsg(pick(KIM_FB));},2000);};
+  const quitFocus=()=>{if(!focusBreak&&focusSeconds<focusTotal){let nd={...data};nd=addLog(nd,"专注放弃 ⏱️",0);save(nd);}setFocusActive(false);setFocusPaused(false);if(focusRef.current)clearInterval(focusRef.current);if(focusMsgRef.current)clearInterval(focusMsgRef.current);};
+
+  useEffect(()=>{if(!focusActive)return;if(focusPaused){if(focusRef.current)clearInterval(focusRef.current);return;}focusRef.current=setInterval(()=>{if(focusBreak){setFocusBreakSec(prev=>{if(prev<=1){clearInterval(focusRef.current);setFocusActive(false);return 0;}return prev-1;});}else{setFocusSeconds(prev=>{if(prev<=1){clearInterval(focusRef.current);completeFocus();return 0;}return prev-1;});}},1000);return()=>{if(focusRef.current)clearInterval(focusRef.current);};},[focusActive,focusPaused,focusBreak]);
+
+  useEffect(()=>{if(!focusActive||focusPaused||focusBreak)return;focusMsgRef.current=setInterval(()=>{setFocusSeconds(cur=>{const r=(focusTotal-cur)/focusTotal;if(r<0.2)setFocusMsg(pick(KIM_FE));else if(r<0.7)setFocusMsg(pick(KIM_FM));else setFocusMsg(pick(KIM_FL));return cur;});},120000);return()=>{if(focusMsgRef.current)clearInterval(focusMsgRef.current);};},[focusActive,focusPaused,focusBreak,focusTotal]);
+
+  const getStreak=(hid)=>{let s=0,d=new Date();while(data.days[gdk(d)]?.[hid]){s++;d.setDate(d.getDate()-1);}return s;};
+  const getAllStreak=()=>{let s=0,d=new Date();while(true){const k=gdk(d);if(data.days[k]&&lifeTasks.every(t=>data.days[k][t.id])){s++;d.setDate(d.getDate()-1);}else break;}return s;};
+  const getWD=()=>Object.entries(data.weights).sort(([a],[b])=>a.localeCompare(b)).slice(-30).map(([d,w])=>({date:d,weight:w}));
+  const getWT=()=>{const e=Object.entries(data.weights).sort(([a],[b])=>a.localeCompare(b));if(e.length<2)return null;return e[e.length-1][1]-e[e.length-2][1];};
+  const getPenToday=()=>{if(!data.penalties?.[today])return 0;return data.pens.filter(p=>data.penalties[today][p.id]).reduce((s,p)=>s+Math.abs(p.points),0);};
+
+  const addItem=(type)=>{const id=uid();const f=addForm||{};if(type==="tasks")save({...data,tasks:[...data.tasks,{id,label:f.label||"新任务",color:f.color||pick(COLORS),points:parseInt(f.points)||10,cat:f.cat||"life"}]});else if(type==="pens")save({...data,pens:[...data.pens,{id,label:f.label||"新扣分项",color:f.color||"#E87C7C",points:-(Math.abs(parseInt(f.points))||10)}]});else if(type==="shop")save({...data,shop:[...data.shop,{id,label:f.label||"新奖励",cost:parseInt(f.cost)||30,color:f.color||pick(COLORS),emoji:f.emoji||pick(EMOJIS),desc:f.desc||""}]});setAddForm(null);};
+  const deleteItem=(type,id)=>{if(type==="tasks")save({...data,tasks:data.tasks.filter(t=>t.id!==id)});else if(type==="pens")save({...data,pens:data.pens.filter(p=>p.id!==id)});else save({...data,shop:data.shop.filter(s=>s.id!==id)});};
+  const saveEditItem=(type)=>{if(!editItem)return;if(type==="tasks")save({...data,tasks:data.tasks.map(t=>t.id===editItem.id?editItem:t)});else if(type==="pens")save({...data,pens:data.pens.map(p=>p.id===editItem.id?{...editItem,points:-Math.abs(editItem.points)}:p)});else save({...data,shop:data.shop.map(s=>s.id===editItem.id?editItem:s)});setEditItem(null);};
+
+  useEffect(()=>{if(data&&data.kimSeen!==today){setTimeout(()=>showKimMsg(pick(KIM_DAILY)),800);save({...data,kimSeen:today});}},[data?.kimSeen]);
+  const dataEmpty=data&&Object.keys(data.days).length===0&&(data.log||[]).length===0&&(data.totalEarned||0)===0;
+
+  const level=getLv(data?.totalEarned||0);const nextTh=LV_TH[Math.min(level+1,LV_TH.length-1)];const prevTh=LV_TH[level];
+  const xpProg=nextTh>prevTh?((data?.totalEarned||0)-prevTh)/(nextTh-prevTh):1;
+  const lifeComp=data?lifeTasks.filter(t=>data.days?.[today]?.[t.id]).length:0;
+  const workComp=data?workTasks.filter(t=>data.days?.[today]?.[t.id]).length:0;
+  const penCount=data?.penalties?.[today]?data.pens.filter(p=>data.penalties[today][p.id]).length:0;
+  const todayEarned=data?allTasks.filter(t=>data.days?.[today]?.[t.id]).reduce((s,t)=>s+t.points,0)+(lifeComp===lifeTasks.length?20:0):0;
+
+  if(loading||!data)return <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"linear-gradient(160deg,#FFF5F8,#F5F0FF)"}}><div style={{textAlign:"center"}}><div style={{fontSize:48,animation:"bounce 1s infinite"}}>🐱</div><p style={{color:"#C9A0DC",fontSize:14,fontWeight:600,marginTop:8}}>载入中...</p></div></div>;
+
+  /* FOCUS OVERLAY */
+  if(focusActive){const secs=focusBreak?focusBreakSec:focusSeconds;const total=focusBreak?300:focusTotal;const progress=1-(secs/total);const mins=Math.floor(secs/60);const sec=secs%60;const circ=2*Math.PI*120;
+  return<div style={{minHeight:"100vh",background:focusBreak?"linear-gradient(160deg,#EDF6FF,#F5F0FF)":"linear-gradient(160deg,#1a1a2e,#16213e,#0f3460)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",padding:24}}>
+    <div style={{fontSize:12,fontWeight:700,letterSpacing:2,color:focusBreak?"#C3B1E1":"rgba(255,255,255,0.4)",marginBottom:24,textTransform:"uppercase"}}>{focusBreak?"休息中":"专注中"}</div>
+    <div style={{position:"relative",width:260,height:260,marginBottom:30}}><svg width="260" height="260" viewBox="0 0 260 260"><circle cx="130" cy="130" r="120" fill="none" stroke={focusBreak?"rgba(195,177,225,0.15)":"rgba(255,255,255,0.06)"} strokeWidth="6"/><circle cx="130" cy="130" r="120" fill="none" stroke={focusBreak?"#C3B1E1":"#F4A9C0"} strokeWidth="6" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={circ*(1-progress)} transform="rotate(-90 130 130)" style={{transition:"stroke-dashoffset 1s linear"}}/></svg>
+      <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}><div style={{fontSize:56,fontWeight:900,color:focusBreak?"#8B5E83":"#fff",letterSpacing:4,fontVariantNumeric:"tabular-nums"}}>{pad2(mins)}:{pad2(sec)}</div>{!focusBreak&&<div style={{fontSize:12,color:"rgba(255,255,255,0.3)",marginTop:4}}>+15 分</div>}</div>
+    </div>
+    <div style={{maxWidth:300,textAlign:"center",marginBottom:36,minHeight:60}}><div style={{fontSize:10,color:focusBreak?"#C3B1E1":"rgba(244,169,192,0.6)",fontWeight:700,letterSpacing:1,marginBottom:6}}>🐺 KIM</div><div style={{fontSize:14,color:focusBreak?"#5A4A6A":"rgba(255,255,255,0.7)",fontWeight:500,lineHeight:1.7,animation:"breathe 4s ease-in-out infinite"}}>{focusMsg}</div></div>
+    <div style={{display:"flex",gap:16}}>
+      {!focusBreak&&<button onClick={()=>setFocusPaused(!focusPaused)} style={{width:56,height:56,borderRadius:28,border:"none",background:focusPaused?"rgba(168,216,168,0.2)":"rgba(255,255,255,0.1)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><I name={focusPaused?"play":"pause"} size={24} color={focusPaused?"#A8D8A8":"rgba(255,255,255,0.5)"}/></button>}
+      <button onClick={quitFocus} style={{width:56,height:56,borderRadius:28,border:"none",background:focusBreak?"rgba(195,177,225,0.15)":"rgba(255,255,255,0.06)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><I name="x" size={24} color={focusBreak?"#C3B1E1":"rgba(255,255,255,0.3)"}/></button>
+    </div>
+    {focusPaused&&<div style={{marginTop:20,fontSize:12,color:"rgba(255,255,255,0.3)",animation:"pulse2 2s infinite"}}>已暂停</div>}
+  </div>;}
+
+  /* MAIN */
+  return <div style={{minHeight:"100vh",background:"linear-gradient(160deg,#FFF5F8 0%,#FDE8F0 35%,#F5F0FF 65%,#EDF6FF 100%)",paddingBottom:90,position:"relative",overflow:"hidden"}}>
+    {/* Point anim */}
+    {pointAnim&&<div key={pointAnim.id} style={{position:"fixed",top:"42%",left:"50%",transform:"translateX(-50%)",fontSize:24,fontWeight:900,zIndex:999,pointerEvents:"none",color:pointAnim.points>0?"#E8A87C":"#E87C7C",animation:"ptFloat 1.2s ease-out forwards"}}>{pointAnim.points>0?"+":""}{pointAnim.points} ✦</div>}
+    {/* Achievement */}
+    {newAch&&<div style={{position:"fixed",inset:0,zIndex:1000,pointerEvents:"none",display:"flex",alignItems:"center",justifyContent:"center"}}><div style={{background:"linear-gradient(135deg,#FFF8E8,#FFF0D4)",borderRadius:24,padding:"28px 32px",textAlign:"center",border:"3px solid #E8A87C40",boxShadow:"0 12px 48px rgba(232,168,124,0.25)",animation:"achPop 0.5s ease-out, achFade 0.5s ease-in 2.5s forwards",pointerEvents:"auto"}}><div style={{fontSize:48,marginBottom:8}}>{newAch.icon}</div><div style={{fontSize:11,color:"#E8A87C",fontWeight:700,letterSpacing:1,marginBottom:4}}>成就解锁</div><div style={{fontSize:18,fontWeight:900,color:"#8B5E83"}}>{newAch.label}</div><div style={{fontSize:12,color:"#B8A5C8"}}>{newAch.desc}</div></div></div>}
+    {/* Kim */}
+    {showKim&&<div style={{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:998,animation:"kimSlide 0.3s ease-out",width:"calc(100% - 48px)",maxWidth:380}}><div style={{background:"rgba(255,255,255,0.95)",borderRadius:18,padding:"14px 18px",boxShadow:"0 8px 32px rgba(139,94,131,0.15)",border:"2px solid #E8D5F5",display:"flex",gap:12,alignItems:"flex-start"}}><div style={{width:36,height:36,borderRadius:12,flexShrink:0,background:"linear-gradient(135deg,#2C2C3A,#3D3D50)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>🐺</div><div><div style={{fontSize:10,color:"#C3B1E1",fontWeight:700,marginBottom:3,letterSpacing:0.5}}>KIM</div><div style={{fontSize:13,color:"#5A4A6A",fontWeight:500,lineHeight:1.6}}>{kimSpeech}</div></div><button onClick={()=>setShowKim(false)} style={{background:"none",border:"none",cursor:"pointer",padding:2,flexShrink:0}}><I name="x" size={14} color="#C9A0DC"/></button></div></div>}
+
+    {/* HEADER */}
+    <div style={{padding:"max(env(safe-area-inset-top, 20px), 36px) 24px 10px",animation:"fadeIn 0.5s ease-out"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+        <div><h1 style={{fontSize:21,fontWeight:900,margin:"0 0 3px",background:"linear-gradient(135deg,#F4A9C0,#C3B1E1,#7EC8E3)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",backgroundSize:"200% auto",animation:"shimmer 4s linear infinite"}}>咪皇驾到</h1><p style={{fontSize:12,color:"#B8A5C8",margin:0,fontWeight:500}}>{fmtFull(new Date())}</p></div>
+        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          <button onClick={()=>setShowFocusSetup(true)} style={{width:40,height:40,borderRadius:12,border:"none",background:"linear-gradient(135deg,#2C2C3A,#3D3D50)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 12px rgba(0,0,0,0.15)"}}><I name="timer" size={18} color="#F4A9C0"/></button>
+          {!dataEmpty&&<button onClick={exportData} style={{width:40,height:40,borderRadius:12,border:"none",background:"linear-gradient(135deg,#A8D8A8,#8BC48B)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 12px rgba(0,0,0,0.1)",fontSize:16}}>💾</button>}
+          <div style={{background:"linear-gradient(135deg,#FFF0D4,#FFE8D0)",borderRadius:14,padding:"8px 14px",display:"flex",alignItems:"center",gap:6,border:"2px solid rgba(232,168,124,0.2)"}}><I name="zap" size={15} color="#E8A87C"/><span style={{fontSize:16,fontWeight:900,color:"#D4845A"}}>{data.points||0}</span></div>
+        </div>
+      </div>
+      <div style={{marginTop:12,background:"rgba(255,255,255,0.6)",borderRadius:14,padding:"10px 14px",border:"1.5px solid rgba(255,224,236,0.4)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}><div style={{display:"flex",alignItems:"center",gap:5}}><I name="crown" size={13} color="#E8A87C"/><span style={{fontSize:12,fontWeight:700,color:"#8B5E83"}}>Lv.{level} {LV_N[level]}</span></div><span style={{fontSize:10,color:"#C9A0DC",fontWeight:600}}>{data.totalEarned||0}/{nextTh}</span></div>
+        <div style={{height:7,borderRadius:3.5,background:"rgba(244,169,192,0.12)",overflow:"hidden"}}><div style={{height:"100%",borderRadius:3.5,transition:"width 0.6s",background:"linear-gradient(90deg,#F4A9C0,#C3B1E1,#7EC8E3)",backgroundSize:"200% 100%",animation:"shimmer 3s linear infinite",width:`${Math.min(xpProg*100,100)}%`}}/></div>
+      </div>
+      <div style={{marginTop:10,display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:11,color:"#B8A5C8",fontWeight:600,flexShrink:0}}>心情</span><div style={{display:"flex",gap:5,flex:1,justifyContent:"center"}}>{MOODS.map(m=><button key={m.id} onClick={()=>setMood(m.id)} style={{width:32,height:32,borderRadius:9,border:data.moods?.[today]===m.id?"2px solid #F4A9C0":"2px solid transparent",background:data.moods?.[today]===m.id?"rgba(244,169,192,0.1)":"rgba(255,255,255,0.4)",cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>{m.emoji}</button>)}</div></div>
+    </div>
+
+    {/* CONTENT */}
+    <div style={{padding:"6px 24px 0",minHeight:400}}>
+      {/* TASKS */}
+      {tab==="tasks"&&<div style={{animation:"fadeIn 0.3s ease-out"}}>
+        {dataEmpty&&<div onClick={()=>setShowImport(true)} style={{background:"linear-gradient(135deg,#EDF6FF,#E8F0FF)",borderRadius:14,padding:"12px 16px",marginBottom:12,display:"flex",alignItems:"center",gap:10,cursor:"pointer",border:"2px solid rgba(126,200,227,0.25)",animation:"popIn 0.4s ease-out"}}><div style={{fontSize:20}}>📋</div><div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:"#5A8BA8"}}>有之前的数据？</div><div style={{fontSize:11,color:"#7EB8D0"}}>点这里粘贴导入，恢复你的积分和记录</div></div></div>}
+        <div style={{display:"flex",gap:8,marginBottom:12}}>
+          <div style={{flex:1,background:"rgba(168,216,168,0.12)",borderRadius:13,padding:"9px",textAlign:"center",border:"1.5px solid rgba(168,216,168,0.2)"}}><div style={{fontSize:17,fontWeight:900,color:"#6AAF6A"}}>+{todayEarned}</div><div style={{fontSize:10,color:"#8BC48B",fontWeight:600}}>获得</div></div>
+          <div style={{flex:1,background:"rgba(232,124,124,0.08)",borderRadius:13,padding:"9px",textAlign:"center",border:"1.5px solid rgba(232,124,124,0.15)"}}><div style={{fontSize:17,fontWeight:900,color:"#E87C7C"}}>-{getPenToday()}</div><div style={{fontSize:10,color:"#E8A0A0",fontWeight:600}}>扣除</div></div>
+        </div>
+        <div style={{display:"flex",marginBottom:12,borderRadius:13,background:"rgba(255,255,255,0.5)",padding:3}}>
+          {[{id:"life",label:"生活",c:`${lifeComp}/${lifeTasks.length}`},{id:"work",label:"工作",c:`${workComp}/${workTasks.length}`},{id:"penalty",label:"扣分",c:penCount>0?`${penCount}`:""}].map(s=><button key={s.id} onClick={()=>setTaskSec(s.id)} style={{flex:1,padding:"8px 0",border:"none",borderRadius:10,cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:"inherit",background:taskSec===s.id?(s.id==="penalty"?"linear-gradient(135deg,#FFE0E0,#FFF0F0)":"linear-gradient(135deg,#FFD1DC,#E8D5F5)"):"transparent",color:taskSec===s.id?(s.id==="penalty"?"#E87C7C":"#8B5E83"):"#C9A0DC"}}>{s.label}{s.c&&<span style={{opacity:0.7}}> ({s.c})</span>}</button>)}
+        </div>
+        {getAllStreak()>0&&taskSec==="life"&&<div style={{background:"linear-gradient(135deg,#FFF0D4,#FFE0EC)",borderRadius:14,padding:"10px 14px",marginBottom:10,display:"flex",alignItems:"center",gap:10,border:"2px solid rgba(255,200,160,0.2)"}}><I name="trophy" size={18} color="#E8A87C"/><div style={{fontSize:12,fontWeight:700,color:"#D4845A"}}>连续全勤 {getAllStreak()} 天</div></div>}
+        {(taskSec==="life"?lifeTasks:taskSec==="work"?workTasks:[]).map((task,i)=>{const done=data.days[today]?.[task.id];const streak=getStreak(task.id);return<div key={task.id} onClick={e=>task.id==="weight"?setShowWeightModal(true):toggleTask(task.id,e)} style={{background:done?`linear-gradient(135deg,${task.color}10,${task.color}1A)`:"rgba(255,255,255,0.6)",borderRadius:15,padding:"13px 14px",display:"flex",alignItems:"center",gap:11,cursor:"pointer",transition:"all 0.3s",border:`1.5px solid ${done?task.color+"30":"rgba(255,255,255,0.5)"}`,marginBottom:7,animation:`slideUp 0.3s ease-out ${i*0.04}s both`}}><div style={{width:10,height:38,borderRadius:5,background:done?task.color:`${task.color}30`,flexShrink:0}}/><div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:done?"#6B5B7B":"#A89BB5"}}>{task.label}</div><div style={{display:"flex",alignItems:"center",gap:8,marginTop:1}}><span style={{fontSize:11,color:"#6AAF6A",fontWeight:600}}>+{task.points}</span>{streak>0&&<span style={{fontSize:10,color:"#C9A0DC"}}>🔥{streak}天</span>}</div></div><div style={{width:24,height:24,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",background:done?`${task.color}25`:"rgba(0,0,0,0.04)"}}>{done?<I name="check" size={13} color={task.color} strokeWidth={3}/>:<I name="plus" size={13} color="#CCC"/>}</div></div>;})}
+        {taskSec==="penalty"&&<div>
+          <div style={{padding:"9px 12px",borderRadius:11,marginBottom:8,background:"rgba(232,124,124,0.05)",border:"1.5px solid rgba(232,124,124,0.1)"}}><div style={{fontSize:12,color:"#C97070",fontWeight:600}}>诚实面对自己。</div></div>
+          {data.pens.map((p,i)=>{const done=data.penalties?.[today]?.[p.id];return<div key={p.id} onClick={()=>togglePenalty(p.id)} style={{background:done?"rgba(232,124,124,0.08)":"rgba(255,255,255,0.6)",borderRadius:15,padding:"13px 14px",display:"flex",alignItems:"center",gap:11,cursor:"pointer",border:`1.5px solid ${done?"rgba(232,124,124,0.25)":"rgba(255,255,255,0.5)"}`,marginBottom:7,animation:done?"shake 0.4s":""}}><div style={{width:10,height:38,borderRadius:5,background:done?p.color:`${p.color}30`,flexShrink:0}}/><div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:done?"#C06060":"#A89BB5"}}>{p.label}</div><span style={{fontSize:11,color:"#E87C7C",fontWeight:600}}>{p.points}</span></div><div style={{width:24,height:24,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",background:done?"rgba(232,124,124,0.15)":"rgba(0,0,0,0.04)"}}>{done?<I name="alert" size={12} color="#E87C7C"/>:<I name="minus" size={13} color="#CCC"/>}</div></div>;})}
+        </div>}
+      </div>}
+
+      {/* STATS */}
+      {tab==="stats"&&<div style={{animation:"fadeIn 0.3s ease-out"}}>
+        <div style={{background:"linear-gradient(135deg,#2C2C3A,#3D3D50)",borderRadius:20,padding:"22px 18px",marginBottom:14,color:"#fff"}}><div style={{display:"flex",alignItems:"center",gap:14,marginBottom:14}}><div style={{width:48,height:48,borderRadius:14,background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>{level>=8?"👑":level>=5?"⭐":"🐱"}</div><div><div style={{fontSize:10,color:"#A89BB5",fontWeight:600,letterSpacing:1}}>LEVEL {level}</div><div style={{fontSize:18,fontWeight:900}}>{LV_N[level]}</div></div></div><div style={{height:6,borderRadius:3,background:"rgba(255,255,255,0.1)",overflow:"hidden"}}><div style={{height:"100%",borderRadius:3,width:`${xpProg*100}%`,background:"linear-gradient(90deg,#F4A9C0,#C3B1E1)"}}/></div><div style={{fontSize:10,color:"#A89BB5",marginTop:5,textAlign:"right"}}>{data.totalEarned||0}/{nextTh} XP</div></div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9,marginBottom:14}}>{[{l:"当前积分",v:data.points||0,c:"#E8A87C",bg:"#FFF0D4"},{l:"累计获得",v:data.totalEarned||0,c:"#C3B1E1",bg:"#F5F0FF"},{l:"全勤连续",v:`${getAllStreak()}天`,c:"#F4A9C0",bg:"#FFF5F8"},{l:"专注次数",v:`${data.focusCount||0}次`,c:"#7EC8E3",bg:"#EDF6FF"}].map((s,i)=><div key={i} style={{background:s.bg,borderRadius:16,padding:"14px 12px",border:`1.5px solid ${s.c}20`}}><div style={{fontSize:20,fontWeight:900,color:"#5A4A6A",margin:"2px 0 1px"}}>{s.v}</div><div style={{fontSize:10,color:"#A89BB5",fontWeight:600}}>{s.l}</div></div>)}</div>
+        <div style={{background:"rgba(255,255,255,0.6)",borderRadius:16,padding:"14px",border:"1.5px solid rgba(255,224,236,0.3)",marginBottom:14}}><div style={{fontSize:13,fontWeight:700,color:"#8B5E83",marginBottom:10}}>成就 ({(data.achievements||[]).length}/{ACHIEVEMENTS.length})</div><div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6}}>{ACHIEVEMENTS.map(a=>{const u=(data.achievements||[]).includes(a.id);return<div key={a.id} style={{textAlign:"center",opacity:u?1:0.3}}><div style={{fontSize:24,marginBottom:1}}>{u?a.icon:"🔒"}</div><div style={{fontSize:8,fontWeight:600,color:"#8B5E83",lineHeight:1.2}}>{a.label}</div></div>;})}</div></div>
+        <button onClick={()=>setShowReport(true)} style={{width:"100%",padding:"12px",borderRadius:14,border:"2px solid rgba(195,177,225,0.2)",background:"rgba(255,255,255,0.5)",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:700,color:"#8B5E83",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><I name="barChart" size={16} color="#C3B1E1"/>本周周报</button>
+      </div>}
+
+      {/* RECORDS */}
+      {tab==="records"&&<div style={{animation:"fadeIn 0.3s ease-out"}}>
+        <div style={{background:"rgba(255,255,255,0.65)",borderRadius:18,padding:"16px",marginBottom:14,border:"1.5px solid rgba(255,224,236,0.35)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}><span style={{fontSize:13,fontWeight:700,color:"#8B5E83"}}>体重</span><button onClick={()=>setShowWeightModal(true)} style={{background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",border:"none",borderRadius:10,padding:"5px 12px",fontSize:11,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>+ 记录</button></div>
+          {data.weights[today]&&<div style={{textAlign:"center",marginBottom:10}}><span style={{fontSize:32,fontWeight:900,color:"#8B5E83"}}>{data.weights[today]}</span><span style={{fontSize:13,color:"#C9A0DC",marginLeft:4}}>kg</span>{getWT()!==null&&<span style={{marginLeft:8,fontSize:11,fontWeight:600,color:getWT()<=0?"#6AAF6A":"#E8A87C"}}>{getWT()>0?"+":""}{getWT().toFixed(1)}</span>}</div>}
+          {getWD().length>1?<SimpleChart data={getWD()}/>:<div style={{textAlign:"center",padding:"14px 0",color:"#C9A0DC",fontSize:12}}>记录 2 天以上显示趋势</div>}
+        </div>
+        <div style={{background:"rgba(255,255,255,0.65)",borderRadius:18,padding:"16px",marginBottom:14,border:"1.5px solid rgba(255,224,236,0.35)"}}>
+          <div style={{fontSize:13,fontWeight:700,color:"#8B5E83",marginBottom:10}}>积分流水</div>
+          {(data.log||[]).length===0?<div style={{textAlign:"center",padding:"16px 0",color:"#C9A0DC",fontSize:12}}>还没有记录</div>:<div style={{maxHeight:280,overflowY:"auto"}}>{(data.log||[]).slice(0,50).map((entry,i)=><div key={i} style={{display:"flex",alignItems:"center",padding:"9px 0",borderBottom:"1px solid rgba(0,0,0,0.04)"}}><div style={{width:4,height:34,borderRadius:2,background:entry.pts>0?"#6AAF6A":entry.pts<0?"#E87C7C":"#C9A0DC",marginRight:12,flexShrink:0}}/><div style={{flex:1}}><div style={{fontSize:13,fontWeight:600,color:"#5A4A6A"}}>{entry.label}</div><div style={{fontSize:10,color:"#B8A5C8",marginTop:1}}>{fmtTime(entry.ts)}</div></div><div style={{fontSize:15,fontWeight:900,color:entry.pts>0?"#6AAF6A":entry.pts<0?"#E87C7C":"#C9A0DC",flexShrink:0}}>{entry.pts>0?"+":""}{entry.pts}</div></div>)}</div>}
+        </div>
+        <div style={{background:"rgba(255,255,255,0.65)",borderRadius:18,padding:"16px",border:"1.5px solid rgba(255,224,236,0.35)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><button onClick={()=>{if(calMonth===0){setCalMonth(11);setCalYear(calYear-1);}else setCalMonth(calMonth-1);}} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="chevronLeft" size={18} color="#C9A0DC"/></button><span style={{fontSize:14,fontWeight:700,color:"#8B5E83"}}>{calYear}年{calMonth+1}月</span><button onClick={()=>{if(calMonth===11){setCalMonth(0);setCalYear(calYear+1);}else setCalMonth(calMonth+1);}} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="chevronRight" size={18} color="#C9A0DC"/></button></div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3,marginBottom:5}}>{["日","一","二","三","四","五","六"].map(d=><div key={d} style={{textAlign:"center",fontSize:10,color:"#C9A0DC",fontWeight:600,padding:2}}>{d}</div>)}</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3}}>
+            {[...Array(fdow(calYear,calMonth))].map((_,i)=><div key={`e${i}`}/>)}
+            {[...Array(dimm(calYear,calMonth))].map((_,i)=>{const day=i+1;const dk=`${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;const dd=data.days[dk];const cnt=dd?allTasks.filter(t=>dd[t.id]).length:0;const isT=dk===today;const lifeDone=dd&&lifeTasks.every(t=>dd[t.id]);return<div key={day} onClick={()=>setDayDetail(dk)} style={{aspectRatio:"1",borderRadius:9,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",position:"relative",cursor:"pointer",background:isT?"linear-gradient(135deg,#FFD1DC,#E8D5F5)":lifeDone?"rgba(244,169,192,0.1)":"transparent",border:isT?"2px solid #F4A9C0":"2px solid transparent"}}><span style={{fontSize:11,fontWeight:isT?800:500,color:isT?"#8B5E83":cnt>0?"#A89BB5":"#D4CDE0"}}>{day}</span>{lifeDone&&<div style={{position:"absolute",top:-1,right:-1,fontSize:6}}>✿</div>}</div>;})}
+          </div>
+        </div>
+      </div>}
+
+      {/* SHOP */}
+      {tab==="shop"&&<div style={{animation:"fadeIn 0.3s ease-out"}}>
+        <div style={{textAlign:"center",marginBottom:16,padding:"14px",background:"linear-gradient(135deg,#FFF0D4,#FFE8D0)",borderRadius:16,border:"2px solid rgba(232,168,124,0.2)"}}><div style={{fontSize:10,color:"#D4845A",fontWeight:600}}>可用积分</div><div style={{fontSize:32,fontWeight:900,color:"#D4845A"}}>{data.points||0}</div></div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:9}}>{data.shop.map((item,i)=>{const can=(data.points||0)>=item.cost;return<div key={item.id} onClick={()=>can?setConfirmShop(item):showKimMsg("积分不够。")} style={{background:can?"rgba(255,255,255,0.7)":"rgba(255,255,255,0.35)",borderRadius:16,padding:"16px 12px",textAlign:"center",cursor:can?"pointer":"default",border:`2px solid ${can?item.color+"25":"rgba(0,0,0,0.04)"}`,opacity:can?1:0.6,animation:`slideUp 0.3s ease-out ${i*0.04}s both`}}><div style={{fontSize:28,marginBottom:4}}>{item.emoji}</div><div style={{fontSize:13,fontWeight:700,color:"#6B5B7B",marginBottom:1}}>{item.label}</div><div style={{fontSize:10,color:"#B8A5C8",marginBottom:6}}>{item.desc}</div><div style={{display:"inline-flex",alignItems:"center",gap:3,background:can?`${item.color}18`:"rgba(0,0,0,0.04)",borderRadius:18,padding:"4px 12px"}}><I name="zap" size={11} color={can?item.color:"#CCC"}/><span style={{fontSize:12,fontWeight:700,color:can?item.color:"#CCC"}}>{item.cost}</span></div></div>;})}</div>
+      </div>}
+
+      {/* SETTINGS */}
+      {tab==="settings"&&<div style={{animation:"fadeIn 0.3s ease-out"}}>
+        <div style={{fontSize:15,fontWeight:700,color:"#8B5E83",marginBottom:10}}>数据备份</div>
+        <div style={{background:"rgba(255,255,255,0.6)",borderRadius:16,padding:"16px",border:"1.5px solid rgba(255,224,236,0.3)",marginBottom:18}}>
+          <div style={{fontSize:12,color:"#B8A5C8",marginBottom:12,lineHeight:1.5}}>导出数据后保存好，下次打开如果数据丢了，用导入恢复。</div>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={exportData} style={{flex:1,padding:"12px",borderRadius:12,border:"none",background:"linear-gradient(135deg,#A8D8A8,#8BC48B)",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>导出数据</button>
+            <button onClick={()=>setShowImport(true)} style={{flex:1,padding:"12px",borderRadius:12,border:"none",background:"linear-gradient(135deg,#7EC8E3,#6AB0D0)",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>导入数据</button>
+          </div>
+          {exportMsg&&<div style={{textAlign:"center",marginTop:8,fontSize:12,color:"#6AAF6A",fontWeight:600}}>{exportMsg}</div>}
+        </div>
+        <div style={{fontSize:15,fontWeight:700,color:"#8B5E83",marginBottom:14}}>自定义管理</div>
+        <div style={{display:"flex",marginBottom:14,borderRadius:13,background:"rgba(255,255,255,0.5)",padding:3}}>
+          {[{id:"tasks",label:"任务"},{id:"pens",label:"扣分项"},{id:"shop",label:"商城"}].map(s=><button key={s.id} onClick={()=>{setSettingsMode(s.id);setEditItem(null);setAddForm(null);}} style={{flex:1,padding:"9px 0",border:"none",borderRadius:10,cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:"inherit",background:settingsMode===s.id?"linear-gradient(135deg,#FFD1DC,#E8D5F5)":"transparent",color:settingsMode===s.id?"#8B5E83":"#C9A0DC"}}>{s.label}</button>)}
+        </div>
+        {settingsMode==="tasks"&&<div>{data.tasks.map(t=><div key={t.id} style={{background:"rgba(255,255,255,0.6)",borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:10}}><div style={{width:8,height:32,borderRadius:4,background:t.color,flexShrink:0}}/><div style={{flex:1}}><div style={{fontSize:13,fontWeight:600,color:"#6B5B7B"}}>{t.label}</div><div style={{fontSize:10,color:"#B8A5C8"}}>+{t.points} · {t.cat==="life"?"生活":"工作"}</div></div><button onClick={()=>setEditItem({...t})} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="edit" size={14} color="#C9A0DC"/></button><button onClick={()=>deleteItem("tasks",t.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="trash" size={14} color="#E8A0A0"/></button></div>)}
+          {!addForm?<button onClick={()=>setAddForm({label:"",points:"10",cat:"life",color:pick(COLORS)})} style={{width:"100%",padding:"12px",borderRadius:14,border:"2px dashed #F4A9C060",background:"transparent",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:700,color:"#C9A0DC"}}>+ 添加任务</button>:<div style={{background:"rgba(255,255,255,0.8)",borderRadius:16,padding:"16px",marginTop:8,border:"2px solid #E8D5F5"}}><input placeholder="任务名称" value={addForm.label} onChange={e=>setAddForm({...addForm,label:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/><div style={{display:"flex",gap:8,marginBottom:8}}><input type="number" placeholder="分值" value={addForm.points} onChange={e=>setAddForm({...addForm,points:e.target.value})} style={{flex:1,padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",color:"#5A4A6A"}}/><select value={addForm.cat} onChange={e=>setAddForm({...addForm,cat:e.target.value})} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",color:"#5A4A6A",background:"#fff"}}><option value="life">生活</option><option value="work">工作</option></select></div><div style={{display:"flex",gap:5,marginBottom:10,flexWrap:"wrap"}}>{COLORS.slice(0,10).map(c=><div key={c} onClick={()=>setAddForm({...addForm,color:c})} style={{width:24,height:24,borderRadius:6,background:c,cursor:"pointer",border:addForm.color===c?"3px solid #5A4A6A":"3px solid transparent"}}/>)}</div><div style={{display:"flex",gap:8}}><button onClick={()=>setAddForm(null)} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #E0E0E0",background:"#fff",fontSize:12,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>取消</button><button onClick={()=>addItem("tasks")} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>添加</button></div></div>}
+        </div>}
+        {settingsMode==="pens"&&<div>{data.pens.map(p=><div key={p.id} style={{background:"rgba(255,255,255,0.6)",borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:10}}><div style={{width:8,height:32,borderRadius:4,background:p.color,flexShrink:0}}/><div style={{flex:1}}><div style={{fontSize:13,fontWeight:600,color:"#6B5B7B"}}>{p.label}</div><div style={{fontSize:10,color:"#E87C7C"}}>{p.points}</div></div><button onClick={()=>setEditItem({...p})} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="edit" size={14} color="#C9A0DC"/></button><button onClick={()=>deleteItem("pens",p.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="trash" size={14} color="#E8A0A0"/></button></div>)}
+          {!addForm?<button onClick={()=>setAddForm({label:"",points:"10",color:"#E87C7C"})} style={{width:"100%",padding:"12px",borderRadius:14,border:"2px dashed #E87C7C60",background:"transparent",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:700,color:"#E8A0A0"}}>+ 添加扣分项</button>:<div style={{background:"rgba(255,255,255,0.8)",borderRadius:16,padding:"16px",marginTop:8,border:"2px solid #FFE0E0"}}><input placeholder="名称" value={addForm.label} onChange={e=>setAddForm({...addForm,label:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E87C7C30",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/><input type="number" placeholder="扣多少分" value={addForm.points} onChange={e=>setAddForm({...addForm,points:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E87C7C30",fontSize:13,fontFamily:"inherit",marginBottom:10,color:"#5A4A6A"}}/><div style={{display:"flex",gap:8}}><button onClick={()=>setAddForm(null)} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #E0E0E0",background:"#fff",fontSize:12,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>取消</button><button onClick={()=>addItem("pens")} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#E87C7C,#E8A07C)",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>添加</button></div></div>}
+        </div>}
+        {settingsMode==="shop"&&<div>{data.shop.map(s=><div key={s.id} style={{background:"rgba(255,255,255,0.6)",borderRadius:14,padding:"12px 14px",marginBottom:8,display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:22}}>{s.emoji}</span><div style={{flex:1}}><div style={{fontSize:13,fontWeight:600,color:"#6B5B7B"}}>{s.label}</div><div style={{fontSize:10,color:"#E8A87C"}}>{s.cost} 分</div></div><button onClick={()=>setEditItem({...s})} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="edit" size={14} color="#C9A0DC"/></button><button onClick={()=>deleteItem("shop",s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><I name="trash" size={14} color="#E8A0A0"/></button></div>)}
+          {!addForm?<button onClick={()=>setAddForm({label:"",cost:"30",emoji:pick(EMOJIS),desc:"",color:pick(COLORS)})} style={{width:"100%",padding:"12px",borderRadius:14,border:"2px dashed #E8A87C60",background:"transparent",cursor:"pointer",fontFamily:"inherit",fontSize:13,fontWeight:700,color:"#E8A87C"}}>+ 添加奖励</button>:<div style={{background:"rgba(255,255,255,0.8)",borderRadius:16,padding:"16px",marginTop:8,border:"2px solid #FFF0D4"}}><div style={{display:"flex",gap:4,marginBottom:10,flexWrap:"wrap",maxHeight:120,overflowY:"auto"}}>{EMOJIS.map(e=><button key={e} onClick={()=>setAddForm({...addForm,emoji:e})} style={{width:30,height:30,borderRadius:8,border:addForm.emoji===e?"2px solid #E8A87C":"2px solid transparent",background:addForm.emoji===e?"#FFF0D4":"rgba(0,0,0,0.03)",cursor:"pointer",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center"}}>{e}</button>)}</div><input placeholder="名称" value={addForm.label} onChange={e=>setAddForm({...addForm,label:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E8A87C30",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/><input type="number" placeholder="积分" value={addForm.cost} onChange={e=>setAddForm({...addForm,cost:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E8A87C30",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/><input placeholder="描述" value={addForm.desc} onChange={e=>setAddForm({...addForm,desc:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E8A87C30",fontSize:13,fontFamily:"inherit",marginBottom:10,color:"#5A4A6A"}}/><div style={{display:"flex",gap:8}}><button onClick={()=>setAddForm(null)} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #E0E0E0",background:"#fff",fontSize:12,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>取消</button><button onClick={()=>addItem("shop")} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#E8A87C,#F0C27A)",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>添加</button></div></div>}
+        </div>}
+        {!settingsMode&&<div style={{textAlign:"center",padding:"40px 0",color:"#C9A0DC",fontSize:13}}>选择分类开始管理</div>}
+      </div>}
+    </div>
+
+    {/* MODALS */}
+    {showImport&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.35)",display:"flex",alignItems:"flex-start",justifyContent:"center",zIndex:900,padding:"60px 24px 24px"}} onClick={()=>setShowImport(false)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"26px 22px",width:"100%",maxWidth:340,animation:"popIn 0.3s ease-out"}}><div style={{fontSize:16,fontWeight:700,color:"#8B5E83",marginBottom:4}}>导入数据</div><div style={{fontSize:12,color:"#C9A0DC",marginBottom:14}}>粘贴之前导出的数据</div><textarea value={importText} onChange={e=>setImportText(e.target.value)} placeholder="在这里粘贴..." style={{width:"100%",height:120,padding:"12px",borderRadius:14,border:"2px solid #7EC8E330",fontSize:12,fontFamily:"inherit",color:"#5A4A6A",background:"#FAFAFA",resize:"none",marginBottom:12}}/><div style={{display:"flex",gap:8}}><button onClick={()=>setShowImport(false)} style={{flex:1,padding:"12px",borderRadius:12,border:"2px solid #F0ECF5",background:"#fff",fontSize:13,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>取消</button><button onClick={importData} style={{flex:1,padding:"12px",borderRadius:12,border:"none",background:"linear-gradient(135deg,#7EC8E3,#6AB0D0)",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>导入</button></div></div></div>}
+    {showFocusSetup&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.35)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:900,padding:24}} onClick={()=>setShowFocusSetup(false)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"26px 22px",width:"100%",maxWidth:320,animation:"popIn 0.3s ease-out"}}><div style={{fontSize:16,fontWeight:700,color:"#8B5E83",marginBottom:4}}>开始专注</div><div style={{fontSize:12,color:"#C9A0DC",marginBottom:16}}>完成一轮 +15 分 · 放弃不扣分</div><div style={{display:"flex",gap:8,marginBottom:16}}><button onClick={()=>setFocusMode("standard")} style={{flex:1,padding:"14px 10px",borderRadius:14,border:focusMode==="standard"?"2px solid #F4A9C0":"2px solid #F0ECF5",background:focusMode==="standard"?"rgba(244,169,192,0.08)":"#fff",cursor:"pointer",fontFamily:"inherit",textAlign:"center"}}><div style={{fontSize:20,fontWeight:900,color:"#8B5E83"}}>25</div><div style={{fontSize:11,color:"#C9A0DC",fontWeight:600}}>分钟</div></button><button onClick={()=>setFocusMode("custom")} style={{flex:1,padding:"14px 10px",borderRadius:14,border:focusMode==="custom"?"2px solid #F4A9C0":"2px solid #F0ECF5",background:focusMode==="custom"?"rgba(244,169,192,0.08)":"#fff",cursor:"pointer",fontFamily:"inherit",textAlign:"center"}}><div style={{fontSize:20,fontWeight:900,color:"#8B5E83"}}>自定</div><div style={{fontSize:11,color:"#C9A0DC",fontWeight:600}}>自由设定</div></button></div>{focusMode==="custom"&&<div style={{marginBottom:16}}><input type="number" min="5" max="120" value={focusCustom} onChange={e=>setFocusCustom(Math.max(5,Math.min(120,parseInt(e.target.value)||25)))} style={{width:"100%",padding:"12px",borderRadius:12,border:"2px solid #F4A9C030",fontSize:18,fontWeight:700,fontFamily:"inherit",color:"#8B5E83",textAlign:"center",background:"#FAFAFA"}}/><div style={{textAlign:"center",fontSize:11,color:"#C9A0DC",marginTop:4}}>5 ~ 120 分钟</div></div>}<button onClick={startFocus} style={{width:"100%",padding:"14px",borderRadius:14,border:"none",background:"linear-gradient(135deg,#2C2C3A,#3D3D50)",color:"#F4A9C0",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>🐺 开始专注</button></div></div>}
+
+    {showWeightModal&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"flex-start",justifyContent:"center",zIndex:900,padding:"60px 24px 24px"}} onClick={()=>setShowWeightModal(false)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"26px 22px",width:"100%",maxWidth:320,animation:"popIn 0.3s ease-out"}}><div style={{fontSize:16,fontWeight:700,color:"#8B5E83",marginBottom:14}}>记录体重</div><input type="text" inputMode="decimal" pattern="[0-9.]*" placeholder="输入体重 kg" value={weightInput} onChange={e=>setWeightInput(e.target.value)} autoFocus style={{width:"100%",padding:"16px",borderRadius:14,border:"2px solid #F4A9C030",fontSize:22,fontWeight:700,fontFamily:"inherit",color:"#8B5E83",background:"#FAFAFA",textAlign:"center",marginBottom:12}}/><button onClick={saveWeight} style={{width:"100%",padding:"14px",borderRadius:14,border:"none",background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>记录</button></div></div>}
+
+    {confirmShop&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:900,padding:24}} onClick={()=>setConfirmShop(null)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"26px 22px",width:"100%",maxWidth:300,textAlign:"center",animation:"popIn 0.3s ease-out"}}><div style={{fontSize:42,marginBottom:10}}>{confirmShop.emoji}</div><div style={{fontSize:16,fontWeight:700,color:"#6B5B7B",marginBottom:4}}>兑换「{confirmShop.label}」？</div><div style={{fontSize:13,color:"#C9A0DC",marginBottom:20}}>消耗 {confirmShop.cost} 积分</div><div style={{display:"flex",gap:10}}><button onClick={()=>setConfirmShop(null)} style={{flex:1,padding:"12px",borderRadius:14,border:"2px solid #F0ECF5",background:"#fff",fontSize:14,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>再想想</button><button onClick={()=>redeemItem(confirmShop)} style={{flex:1,padding:"12px",borderRadius:14,border:"none",background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",fontSize:14,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>兑换！</button></div></div></div>}
+
+    {dayDetail&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:900,padding:24}} onClick={()=>setDayDetail(null)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"24px 20px",width:"100%",maxWidth:340,maxHeight:"80vh",overflowY:"auto",animation:"popIn 0.3s ease-out"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><div style={{fontSize:16,fontWeight:700,color:"#8B5E83"}}>{fmtD(dayDetail)}</div><button onClick={()=>setDayDetail(null)} style={{background:"none",border:"none",cursor:"pointer"}}><I name="x" size={18} color="#C9A0DC"/></button></div>
+      {data.moods?.[dayDetail]&&<div style={{marginBottom:10,fontSize:13,color:"#8B5E83"}}>心情：{MOODS.find(m=>m.id===data.moods[dayDetail])?.emoji} {MOODS.find(m=>m.id===data.moods[dayDetail])?.label}</div>}
+      <div style={{fontSize:12,fontWeight:700,color:"#8B5E83",marginBottom:6}}>生活</div>
+      {lifeTasks.map(t=>{const done=data.days[dayDetail]?.[t.id];return<div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",borderBottom:"1px solid rgba(0,0,0,0.03)"}}><div style={{width:7,height:7,borderRadius:"50%",background:done?t.color:"#E0E0E0"}}/><span style={{fontSize:12,color:done?"#6B5B7B":"#C9C0D0",flex:1}}>{t.label}</span><span style={{fontSize:11,color:done?"#6AAF6A":"#D4CDE0",fontWeight:600}}>{done?`+${t.points}`:"—"}</span></div>;})}
+      {workTasks.length>0&&<><div style={{fontSize:12,fontWeight:700,color:"#8B5E83",margin:"10px 0 6px"}}>工作</div>{workTasks.map(t=>{const done=data.days[dayDetail]?.[t.id];return<div key={t.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",borderBottom:"1px solid rgba(0,0,0,0.03)"}}><div style={{width:7,height:7,borderRadius:"50%",background:done?t.color:"#E0E0E0"}}/><span style={{fontSize:12,color:done?"#6B5B7B":"#C9C0D0",flex:1}}>{t.label}</span><span style={{fontSize:11,color:done?"#6AAF6A":"#D4CDE0",fontWeight:600}}>{done?`+${t.points}`:"—"}</span></div>;})}</>}
+      {data.penalties?.[dayDetail]&&data.pens.some(p=>data.penalties[dayDetail]?.[p.id])&&<><div style={{fontSize:12,fontWeight:700,color:"#E87C7C",margin:"10px 0 6px"}}>扣分</div>{data.pens.filter(p=>data.penalties[dayDetail]?.[p.id]).map(p=><div key={p.id} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0"}}><div style={{width:7,height:7,borderRadius:"50%",background:"#E87C7C"}}/><span style={{fontSize:12,color:"#C06060",flex:1}}>{p.label}</span><span style={{fontSize:11,color:"#E87C7C",fontWeight:600}}>{p.points}</span></div>)}</>}
+      {data.weights[dayDetail]&&<div style={{marginTop:10,padding:"10px 14px",borderRadius:12,background:"#FFF8F0"}}><span style={{fontSize:12,color:"#D4845A",fontWeight:600}}>体重：{data.weights[dayDetail]} kg</span></div>}
+      {(data.log||[]).filter(e=>gdk(new Date(e.ts))===dayDetail).length>0&&<><div style={{fontSize:12,fontWeight:700,color:"#8B5E83",margin:"10px 0 6px"}}>时间线</div>{(data.log||[]).filter(e=>gdk(new Date(e.ts))===dayDetail).map((e,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",borderBottom:"1px solid rgba(0,0,0,0.03)"}}><div style={{width:4,height:20,borderRadius:2,background:e.pts>0?"#6AAF6A":e.pts<0?"#E87C7C":"#C9A0DC",flexShrink:0}}/><span style={{fontSize:11,color:"#B8A5C8",flexShrink:0}}>{pad2(new Date(e.ts).getHours())}:{pad2(new Date(e.ts).getMinutes())}</span><span style={{fontSize:12,color:"#5A4A6A",flex:1}}>{e.label}</span><span style={{fontSize:12,fontWeight:700,color:e.pts>0?"#6AAF6A":e.pts<0?"#E87C7C":"#C9A0DC"}}>{e.pts>0?"+":""}{e.pts}</span></div>)}</>}
+    </div></div>}
+
+    {showReport&&(()=>{
+      const days=[];const d=new Date();const dow=d.getDay();const off=dow===0?6:dow-1;d.setDate(d.getDate()-off);for(let i=0;i<7;i++){days.push(gdk(d));d.setDate(d.getDate()+1);}
+      let earned=0,lost=0,tc={};allTasks.forEach(t=>tc[t.id]=0);let full=0;
+      days.forEach(dk=>{const dd=data.days[dk];if(dd){allTasks.forEach(t=>{if(dd[t.id]){tc[t.id]++;earned+=t.points;}});if(lifeTasks.every(t=>dd[t.id])){full++;earned+=20;}}const pd=data.penalties?.[dk];if(pd)data.pens.forEach(p=>{if(pd[p.id])lost+=Math.abs(p.points);});});
+      return<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:900,padding:24}} onClick={()=>setShowReport(false)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"24px 20px",width:"100%",maxWidth:360,maxHeight:"80vh",overflowY:"auto",animation:"popIn 0.3s ease-out"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}><div style={{fontSize:16,fontWeight:700,color:"#8B5E83"}}>本周周报</div><button onClick={()=>setShowReport(false)} style={{background:"none",border:"none",cursor:"pointer"}}><I name="x" size={18} color="#C9A0DC"/></button></div>
+        <div style={{fontSize:12,color:"#C9A0DC",marginBottom:16}}>{fmtD(days[0])} - {fmtD(days[6])}</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:16}}>
+          <div style={{textAlign:"center",background:"#F0FFF0",borderRadius:14,padding:"12px 8px"}}><div style={{fontSize:20,fontWeight:900,color:"#6AAF6A"}}>+{earned}</div><div style={{fontSize:10,color:"#8BC48B"}}>获得</div></div>
+          <div style={{textAlign:"center",background:"#FFF0F0",borderRadius:14,padding:"12px 8px"}}><div style={{fontSize:20,fontWeight:900,color:"#E87C7C"}}>-{lost}</div><div style={{fontSize:10,color:"#E8A0A0"}}>扣除</div></div>
+          <div style={{textAlign:"center",background:"#FFF8F0",borderRadius:14,padding:"12px 8px"}}><div style={{fontSize:20,fontWeight:900,color:"#E8A87C"}}>{full}</div><div style={{fontSize:10,color:"#D4A87C"}}>全勤天</div></div>
+        </div>
+        <div style={{marginBottom:14}}><div style={{fontSize:12,fontWeight:700,color:"#8B5E83",marginBottom:8}}>完成率（/7天）</div>{allTasks.map(t=><div key={t.id} style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}><span style={{fontSize:11,color:"#6B5B7B",width:85,flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.label}</span><div style={{flex:1,height:7,borderRadius:3,background:"rgba(0,0,0,0.04)",overflow:"hidden"}}><div style={{height:"100%",borderRadius:3,background:t.color,width:`${(tc[t.id]/7)*100}%`}}/></div><span style={{fontSize:11,fontWeight:700,color:t.color,width:20,textAlign:"right"}}>{tc[t.id]}</span></div>)}</div>
+        <div style={{padding:"12px 14px",borderRadius:14,background:"rgba(195,177,225,0.08)",border:"1.5px solid rgba(195,177,225,0.12)"}}><div style={{fontSize:10,color:"#C3B1E1",fontWeight:700,marginBottom:4,letterSpacing:0.5}}>KIM</div><div style={{fontSize:12,color:"#5A4A6A",fontWeight:500,lineHeight:1.6}}>{full>=5?"这一周做得很好。继续保持。":full>=3?"有进步空间，但你在努力。":earned>lost?"赚的比扣的多，方向是对的。":"这周扣分不少。下周重新来。"}</div></div>
+      </div></div>;})()}
+
+    {editItem&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:950,padding:24}} onClick={()=>setEditItem(null)}><div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:22,padding:"24px 20px",width:"100%",maxWidth:320,animation:"popIn 0.3s ease-out"}}>
+      <div style={{fontSize:16,fontWeight:700,color:"#8B5E83",marginBottom:14}}>编辑</div>
+      <input value={editItem.label} onChange={e=>setEditItem({...editItem,label:e.target.value})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/>
+      {editItem.points!==undefined&&<input type="number" value={Math.abs(editItem.points)} onChange={e=>setEditItem({...editItem,points:parseInt(e.target.value)||0})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/>}
+      {editItem.cost!==undefined&&<input type="number" value={editItem.cost} onChange={e=>setEditItem({...editItem,cost:parseInt(e.target.value)||0})} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/>}
+      {editItem.desc!==undefined&&<input value={editItem.desc} onChange={e=>setEditItem({...editItem,desc:e.target.value})} placeholder="描述" style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #F4A9C030",fontSize:13,fontFamily:"inherit",marginBottom:8,color:"#5A4A6A"}}/>}
+      {editItem.emoji!==undefined&&<div style={{display:"flex",gap:4,marginBottom:10,flexWrap:"wrap",maxHeight:100,overflowY:"auto"}}>{EMOJIS.slice(0,50).map(em=><button key={em} onClick={()=>setEditItem({...editItem,emoji:em})} style={{width:30,height:30,borderRadius:8,border:editItem.emoji===em?"2px solid #E8A87C":"2px solid transparent",background:editItem.emoji===em?"#FFF0D4":"rgba(0,0,0,0.03)",cursor:"pointer",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center"}}>{em}</button>)}</div>}
+      <div style={{display:"flex",gap:8}}><button onClick={()=>setEditItem(null)} style={{flex:1,padding:"10px",borderRadius:10,border:"1.5px solid #E0E0E0",background:"#fff",fontSize:12,fontWeight:700,color:"#A89BB5",cursor:"pointer",fontFamily:"inherit"}}>取消</button><button onClick={()=>saveEditItem(settingsMode)} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"linear-gradient(135deg,#F4A9C0,#C3B1E1)",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>保存</button></div>
+    </div></div>}
+
+    {/* NAV */}
+    <div style={{position:"fixed",bottom:0,left:0,right:0,background:"rgba(255,255,255,0.88)",backdropFilter:"blur(16px)",borderTop:"1.5px solid rgba(244,169,192,0.12)",display:"flex",padding:"6px 0 max(6px,env(safe-area-inset-bottom))",zIndex:800}}>
+      {[{id:"tasks",label:"任务",icon:"list"},{id:"stats",label:"属性",icon:"barChart"},{id:"records",label:"记录",icon:"calendar"},{id:"shop",label:"商城",icon:"store"},{id:"settings",label:"设置",icon:"settings"}].map(t=>{const a=tab===t.id;return<button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:1,background:"none",border:"none",cursor:"pointer",padding:"5px 0"}}><div style={{width:32,height:32,borderRadius:10,display:"flex",alignItems:"center",justifyContent:"center",background:a?"linear-gradient(135deg,#FFD1DC,#E8D5F5)":"transparent"}}><I name={t.icon} size={18} color={a?"#8B5E83":"#C9A0DC"} strokeWidth={a?2.5:2}/></div><span style={{fontSize:9,fontWeight:a?700:500,color:a?"#8B5E83":"#C9A0DC"}}>{t.label}</span></button>;})}
+    </div>
+  </div>;
+}
+
+ReactDOM.render(React.createElement(App), document.getElementById("root"));
+</script>
+</body>
+</html>
